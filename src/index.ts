@@ -9,6 +9,7 @@ import { registerAutoRefresh } from './refresh.js'
 import { extractReference, messageInput, pickExactTitleCandidates, type BiliCard, type VideoReference } from './parser.js'
 import { formatMarkdown, formatText, matchCover, renderCover } from './render.js'
 import { buildSummary } from './summary.js'
+import { registerBiliTools } from './tools.js'
 import { uploadQQImage } from './qq-media.js'
 
 export { Config }
@@ -21,6 +22,8 @@ export function apply(ctx: Context, config: Config): void {
   const credentials = new CredentialStore(ctx.storage, config.account, config)
   const client = new BiliClient(ctx.http, credentials, controller.signal)
   const refresher = registerAutoRefresh(ctx, client, credentials)
+  // AI tools for the Harness plugin, when it is installed
+  registerBiliTools(ctx, client, config)
   const cache = new Map<string, number>()
   const sending = new Set<string>()
   const resolving = new Map<string, Promise<VideoInfo | null>>()

@@ -81,7 +81,8 @@
       ],
       "optional": [
         "ai",
-        "webuiServer"
+        "webuiServer",
+        "tools"
       ]
     }
   }
