@@ -4,7 +4,9 @@ import { SchemaForm, usePluginContext, usePlugins, usePluginStatus } from '@luck
 const AI_PROVIDER_PLUGIN = '@luckylillia-dev/plugin-aiprovider'
 
 const pending = state => ['generating', 'waiting', 'scanned'].includes(state)
-const stack = { display: 'grid', gap: 14 }
+const stack = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 14, minWidth: 0 }
+const wrapText = { overflowWrap: 'anywhere', minWidth: 0 }
+const nowrapBtn = { flexShrink: 0, whiteSpace: 'nowrap' }
 const revision = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
 const loginValues = value => ({ cookie: value?.cookie ?? null, refreshToken: value?.refreshToken ?? null, loginRevision: value?.loginRevision ?? '' })
 const loginDraft = value => ({ account: value?.account, changed: false, original: loginValues(value), credentials: null })
@@ -105,22 +107,22 @@ function QrLogin({ account = 'default', onCredentials, onPending, onStart, disab
 
   return h('div', { style: stack },
     !active
-      ? h('p', { className: 'text-sm text-theme-muted' }, '启用插件后可以扫码登录，也可以先手动填写 Cookie。')
+      ? h('p', { className: 'text-sm text-theme-muted', style: wrapText }, '启用插件后可以扫码登录，也可以先手动填写 Cookie。')
       : !validAccount
-        ? h('p', { className: 'text-sm text-theme-muted' }, '登录服务暂不可用，请重载插件后重试。')
+        ? h('p', { className: 'text-sm text-theme-muted', style: wrapText }, '登录服务暂不可用，请重载插件后重试。')
         : h('div', { style: stack },
-          h('p', { className: 'text-sm text-theme-secondary', role: 'status', 'aria-live': 'polite' },
+          h('p', { className: 'text-sm text-theme-secondary', role: 'status', 'aria-live': 'polite', style: wrapText },
             busy === 'start' ? '正在生成二维码…' : status?.message || (status ? loginState : '正在读取登录状态…')),
-          error && h('p', { className: 'text-sm text-red-500', role: 'alert' }, error),
+          error && h('p', { className: 'text-sm text-red-500', role: 'alert', style: wrapText }, error),
           status?.image && waiting && h('div', { style: { display: 'grid', justifyItems: 'center', gap: 8 } },
-            h('img', { src: status.image, alt: 'B站登录二维码', style: { width: 260, maxWidth: '100%', borderRadius: 12 } }),
-            h('span', { className: 'text-sm text-theme-muted' }, seconds + ' 秒内使用手机 B站 App 扫码确认'),
+            h('img', { src: status.image, alt: 'B站登录二维码', style: { width: 260, maxWidth: '100%', height: 'auto', borderRadius: 12 } }),
+            h('span', { className: 'text-sm text-theme-muted', style: { textAlign: 'center', ...wrapText } }, seconds + ' 秒内使用手机 B站 App 扫码确认'),
           ),
         ),
     h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 10 } },
-      available && !waiting && h('button', { type: 'button', className: 'btn-primary', disabled: disabled || !!busy || !!status?.busy, onClick: () => act('start') },
+      available && !waiting && h('button', { type: 'button', className: 'btn-primary', style: nowrapBtn, disabled: disabled || !!busy || !!status?.busy, onClick: () => act('start') },
         status?.state === 'expired' || status?.state === 'error' ? '重新获取二维码' : status?.loggedIn ? '重新扫码登录' : '扫码登录'),
-      available && waiting && ownedId.current && h('button', { type: 'button', className: 'btn-glass', disabled: !!busy, onClick: () => act('cancel') }, '取消扫码'),
+      available && waiting && ownedId.current && h('button', { type: 'button', className: 'btn-glass', style: nowrapBtn, disabled: !!busy, onClick: () => act('cancel') }, '取消扫码'),
     ),
   )
 }
@@ -192,7 +194,7 @@ function LoginSection({ value, onChange, errors, draft }) {
     setDisplay(credentials)
     update({ ...latest, ...credentials, loginRevision: revision() })
   }
-  const input = (field, label, placeholder) => h('label', { style: { display: 'grid', gap: 6 } },
+  const input = (field, label, placeholder) => h('label', { style: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 6, minWidth: 0 } },
     h('span', { className: 'text-sm text-theme-secondary' }, label),
     h('input', {
       type: 'password', className: 'input-field', 'aria-label': label, 'aria-invalid': !!errors?.[field],
@@ -200,21 +202,21 @@ function LoginSection({ value, onChange, errors, draft }) {
       onFocus: event => { if (display[field] === '********') event.currentTarget.select() },
       onChange: event => edit(field, event.target.value),
     }),
-    errors?.[field] && h('span', { className: 'text-xs text-red-500', role: 'alert' }, errors[field]),
+    errors?.[field] && h('span', { className: 'text-xs text-red-500', role: 'alert', style: wrapText }, errors[field]),
   )
 
   return h('section', { 'aria-label': 'B站登录', className: 'rounded-xl border border-theme-divider p-4', style: stack },
     h('h4', { className: 'text-sm font-medium text-theme' }, 'B站登录'),
     h('label', { className: 'flex items-center justify-between gap-4' },
-      h('span', { className: 'text-sm text-theme-secondary' }, '启用「登录B站」指令'),
+      h('span', { className: 'text-sm text-theme-secondary min-w-0', style: wrapText }, '启用「登录B站」指令'),
       h('input', { type: 'checkbox', className: 'switch-toggle', checked: value.qrLogin?.enabled ?? true,
         'aria-invalid': !!errors?.['qrLogin.enabled'],
         onChange: event => onChange({ ...value, qrLogin: { ...value.qrLogin, enabled: event.target.checked } }),
       }),
     ),
-    errors?.['qrLogin.enabled'] && h('p', { className: 'text-xs text-red-500', role: 'alert' }, errors['qrLogin.enabled']),
-    h('p', { className: 'text-xs text-theme-muted' }, '在聊天窗口发送「登录B站」后，机器人会在该窗口回复二维码，用手机 B站 App 扫码确认即可登录。'),
-    h('p', { className: 'text-xs text-theme-muted' },
+    errors?.['qrLogin.enabled'] && h('p', { className: 'text-xs text-red-500', role: 'alert', style: wrapText }, errors['qrLogin.enabled']),
+    h('p', { className: 'text-xs text-theme-muted', style: wrapText }, '在聊天窗口发送「登录B站」后，机器人会在该窗口回复二维码，用手机 B站 App 扫码确认即可登录。'),
+    h('p', { className: 'text-xs text-theme-muted', style: wrapText },
       '登录指令默认仅主人可用，请先在「',
       h('a', { href: '#commands', className: 'text-pink-500 hover:underline' }, '指令'),
       '」插件中设置主人。'),
@@ -222,9 +224,9 @@ function LoginSection({ value, onChange, errors, draft }) {
       onStart: () => { scanRevision.current = current.current.value.loginRevision } }),
     input('cookie', 'Cookie', '扫码后自动填写，也可粘贴包含 SESSDATA 的完整 Cookie'),
     input('refreshToken', 'refresh_token（可选）', '扫码后自动填写，用于自动续期；手动导入可留空'),
-    loadError && h('p', { className: 'text-xs text-red-500', role: 'alert' }, loadError),
-    h('p', { className: 'text-xs text-theme-muted' }, '扫码成功后自动保存并填入 Cookie；手动修改或清空后，点击下方“保存”生效。'),
-    h('p', { className: 'text-xs text-theme-muted' }, '有配套的 refresh_token 时自动续期；无需额外设置。'),
+    loadError && h('p', { className: 'text-xs text-red-500', role: 'alert', style: wrapText }, loadError),
+    h('p', { className: 'text-xs text-theme-muted', style: wrapText }, '扫码成功后自动保存并填入 Cookie；手动修改或清空后，点击下方“保存”生效。'),
+    h('p', { className: 'text-xs text-theme-muted', style: wrapText }, '有配套的 refresh_token 时自动续期；无需额外设置。'),
   )
 }
 
@@ -269,13 +271,13 @@ function AiModelSection({ schema, value, onChange, errors }) {
   return h('section', {
     'aria-label': '字幕总结使用的 AI 服务和模型',
     className: 'rounded-xl border border-theme-divider p-4',
-    style: { display: 'grid', gap: 8 },
+    style: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8, minWidth: 0 },
   },
   h('h4', { className: 'text-sm font-medium text-theme' }, '字幕总结使用的 AI 服务和模型'),
-  h('p', { className: 'text-xs text-theme-muted', role: 'status' }, status.message),
-  saved.length > 0 && h('p', { className: 'text-xs text-theme-secondary' },
+  h('p', { className: 'text-xs text-theme-muted', role: 'status', style: wrapText }, status.message),
+  saved.length > 0 && h('p', { className: 'text-xs text-theme-secondary', style: wrapText },
     `当前已保存配置：${saved.join(' / ')}（启用「AI 服务」插件后可切换，直接保存不会丢失）`),
-  modelError && h('p', { className: 'text-xs text-red-500', role: 'alert' }, modelError))
+  modelError && h('p', { className: 'text-xs text-red-500', role: 'alert', style: wrapText }, modelError))
 }
 
 /** @param {import('@luckylillia-dev/plugin-sdk/webui').ConfigEditorProps} props */
@@ -289,7 +291,7 @@ function PreviewEditor({ value, onChange, schema, errors }) {
   const form = selected => h(SchemaForm, { schema, value, onChange, errors, fields: selected })
   const enabled = value?.summaryMode === 'official' || value?.summaryMode === 'llm'
 
-  return h('div', { style: { display: 'grid', gap: 20 } },
+  return h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 20, minWidth: 0 } },
     form(before),
     value?.summaryMode === 'llm' && h(AiModelSection, { schema, value, onChange, errors }),
     enabled && h(LoginSection, { value, onChange, errors, draft }),
