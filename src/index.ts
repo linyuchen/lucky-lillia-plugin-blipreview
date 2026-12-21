@@ -14,13 +14,13 @@ import { uploadQQImage } from './qq-media.js'
 
 export { Config }
 export const name = 'blipreview'
-export const inject = ['bots', 'commands', 'http', 'timer']
+export const inject = ['bots', 'commands', 'std:http', 'std:timer']
 
 export function apply(ctx: Context, config: Config): void {
   const logger = ctx.logger(name)
   const controller = new AbortController()
   const credentials = new CredentialStore(ctx.storage, config.account, config)
-  const client = new BiliClient(ctx.http, credentials, controller.signal)
+  const client = new BiliClient(ctx.std.http, credentials, controller.signal)
   const refresher = registerAutoRefresh(ctx, client, credentials)
   // AI tools for the Harness plugin, when it is installed
   registerBiliTools(ctx, client, config)

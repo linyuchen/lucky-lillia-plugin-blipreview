@@ -17,19 +17,20 @@ const id = 'web-login-attempt-one'
 beforeEach(async () => {
   fake = fakeBili()
   app = await createTestApp()
+  app.ctx.on('http/fetch', (url, init) => fetch(url, init))
 })
 afterEach(async () => { await web?.dispose(); await credentials?.settled(); await app.dispose(); vi.useRealTimers(); vi.unstubAllGlobals() })
 
 async function setup() {
   return app.ctx.plugin({
-    name: 'web-login-test', inject: ['http', 'timer', 'bots', 'commands'],
+    name: 'web-login-test', inject: ['std:http', 'std:timer', 'bots', 'commands'],
     apply(ctx) {
       const config = Config({})
       const controller = new AbortController()
       ctx.effect(() => () => controller.abort())
       credentials = new CredentialStore(ctx.storage, config.account, config)
       ctx.effect(() => () => credentials.settled())
-      const client = new BiliClient(ctx.http, credentials, controller.signal)
+      const client = new BiliClient(ctx.std.http, credentials, controller.signal)
       const refresher = new CookieRefresher(ctx, client, credentials)
       web = new WebLogin(ctx, client, credentials, config, registerLogin(ctx, client, credentials, config), refresher)
       ctx.effect(() => () => refresher.settled())

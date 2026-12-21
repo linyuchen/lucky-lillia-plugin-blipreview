@@ -1,5 +1,5 @@
-import { h, type Context, type HttpResponse, type Session } from '@luckylillia-dev/plugin-sdk'
-import { BiliApiError, errorSummary, isBiliUrl, type BiliClient, type Envelope } from './api.js'
+import { h, type Context, type Session } from '@luckylillia-dev/plugin-sdk'
+import { BiliApiError, errorSummary, isBiliUrl, type BiliClient, type BiliHttpResponse, type Envelope } from './api.js'
 import type { Config } from './config.js'
 import { cookieValue, loginCookieHeaders, LOGIN_COOKIE_KEYS, type CredentialStore } from './credentials.js'
 import { renderQrcode } from './render.js'
@@ -28,7 +28,7 @@ interface QrObserver {
 }
 
 /** Preserve escaped cookie values; URLSearchParams would decode SESSDATA's embedded %2C. */
-export function loginCookies(response: HttpResponse<Envelope<PollData>>): string {
+export function loginCookies(response: BiliHttpResponse<Envelope<PollData>>): string {
   const cookies: Record<string, string> = {}
   const query = (response.data.data?.url ?? '').split('?')[1]?.split('#')[0] ?? ''
   for (const pair of query.split('&')) {
@@ -71,7 +71,7 @@ export async function runQrLogin(
     await sleep(ctx, Math.min(QR_POLL_INTERVAL_MS, deadline - Date.now()), signal)
     signal.throwIfAborted()
     if (Date.now() >= deadline) break
-    let poll: HttpResponse<Envelope<PollData>>
+    let poll: BiliHttpResponse<Envelope<PollData>>
     try { poll = await client.loginRequest<PollData>('poll', { qrcode_key: ticket.qrcode_key }, signal) }
     catch (error) {
       if (signal.aborted) throw error

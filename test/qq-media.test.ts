@@ -14,6 +14,7 @@ beforeEach(async () => {
   fake = fakeBili()
   media = fakeQQMedia(fake)
   app = await createTestApp()
+  app.ctx.on('http/fetch', (url, init) => fetch(url, init))
 })
 afterEach(async () => { await app.dispose(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
@@ -111,7 +112,8 @@ it('cleans up an invalid completed reference and never exposes the temporary pre
 })
 
 it('disposes a completed upload if the plugin was unloaded before the reply could be sent', async () => {
-  const fiber = await app.ctx.plugin(plugin)
+  const fiber = app.ctx.use(plugin)
+  await fiber
   let finish!: () => void
   const completing = new Promise<void>(resolve => { finish = resolve })
   media.completeMediaImage.mockImplementationOnce(async () => {

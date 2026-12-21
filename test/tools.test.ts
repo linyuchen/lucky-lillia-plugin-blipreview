@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Service, type Context } from '@luckylillia-dev/plugin-sdk'
+import { Context, Service } from '@luckylillia-dev/plugin-sdk'
 import { createTestApp, type TestApp } from '@luckylillia-dev/plugin-sdk/testing'
 import type { BiliClient, VideoInfo } from '../src/api.js'
 import type { Config } from '../src/config.js'
@@ -16,6 +16,8 @@ let client: Record<string, ReturnType<typeof vi.fn>>
 
 beforeEach(async () => {
   app = await createTestApp()
+  const toolsKey = app.ctx[Context.isolate].tools
+  if (toolsKey) await app.ctx.reflect.store[toolsKey]?.ctx?.fiber?.dispose()
   tools = new Map()
   client = {
     resolve: vi.fn(async () => VIDEO),
@@ -36,9 +38,9 @@ async function provideTools() {
       return () => tools.delete(tool.name)
     }
   }
-  const fork = app.ctx.plugin(FakeTools)
+  const fork = app.ctx.use(FakeTools)
   await vi.waitFor(() => expect(tools.size).toBe(2))
-  return fork
+  return { dispose: fork.dispose.bind(fork) }
 }
 const run = (name: string, args: Record<string, unknown>) => {
   const tool = tools.get(name)

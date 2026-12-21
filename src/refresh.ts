@@ -1,6 +1,6 @@
 import { constants, createPublicKey, publicEncrypt } from 'node:crypto'
-import type { Context, HttpResponse } from '@luckylillia-dev/plugin-sdk'
-import { BiliApiError, errorSummary, type BiliClient, type Envelope } from './api.js'
+import type { Context } from '@luckylillia-dev/plugin-sdk'
+import { BiliApiError, errorSummary, type BiliClient, type BiliHttpResponse, type Envelope } from './api.js'
 import { cookieValue, loginCookieHeaders, normalizeCookie, type CredentialSnapshot, type CredentialStore } from './credentials.js'
 
 const HOUR = 60 * 60 * 1000
@@ -85,16 +85,20 @@ export class CookieRefresher {
     return (await this.credentials.snapshot()).revision === snapshot.revision
   }
 
-  private async request<T>(path: 'cookie/info' | 'cookie/refresh' | 'confirm/refresh', cookie: string, form?: Record<string, string>): Promise<HttpResponse<Envelope<T>>> {
+  private async request<T>(path: 'cookie/info' | 'cookie/refresh' | 'confirm/refresh', cookie: string, form?: Record<string, string>): Promise<BiliHttpResponse<Envelope<T>>> {
     this.client.signal.throwIfAborted()
-    const response = await this.client.publicHttp.request<Envelope<T>>(form ? 'POST' : 'GET', PASSPORT + path, {
+    const raw = await this.client.publicHttp(PASSPORT + path, {
+      method: form ? 'POST' : 'GET',
       headers: { Cookie: cookie, ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
       ...(form ? { data: new URLSearchParams(form) } : { params: { csrf: cookieValue(cookie, 'bili_jct') } }),
-      responseType: 'json', signal: this.client.signal, redirect: 'error',
+      signal: this.client.signal, redirect: 'error',
     })
     this.client.signal.throwIfAborted()
-    if (response.data?.code !== 0) throw new BiliApiError(Number.isInteger(response.data?.code) ? response.data.code : -1)
-    return response
+    if (!raw.ok) throw new Error(`HTTP ${raw.status}`)
+    const body = await raw.json() as Envelope<T>
+    this.client.signal.throwIfAborted()
+    if (body?.code !== 0) throw new BiliApiError(Number.isInteger(body?.code) ? body.code : -1)
+    return { headers: raw.headers, data: body }
   }
 
   private async info(cookie: string): Promise<CookieInfo> {

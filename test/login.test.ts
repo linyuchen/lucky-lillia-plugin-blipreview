@@ -10,6 +10,7 @@ let fake: ReturnType<typeof fakeBili>
 beforeEach(async () => {
   fake = fakeBili()
   app = await createTestApp()
+  app.ctx.on('http/fetch', (url, init) => fetch(url, init))
   app.commands.owners = ['test:user']
 })
 afterEach(async () => {
@@ -18,7 +19,11 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-const setup = (config: Partial<plugin.Config> = {}) => app.ctx.plugin(plugin, config)
+const setup = async (config: Partial<plugin.Config> = {}) => {
+  const f = app.ctx.use(plugin, config)
+  await f
+  return { dispose: f.dispose.bind(f) }
+}
 const user = { userId: 'user', guildId: 'group' }
 const saved = async () => JSON.parse(await readFile(join(app.dataDir, 'global/accounts/default.json'), 'utf8'))
 const pollCalls = () => fake.calls.filter(call => call.url.pathname.endsWith('/poll'))

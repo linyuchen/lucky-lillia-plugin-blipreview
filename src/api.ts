@@ -1,7 +1,14 @@
-import type { Http, HttpRequestConfig, HttpResponse } from '@luckylillia-dev/plugin-sdk'
+import type { Http } from '@luckylillia-dev/plugin-sdk'
 import type { CredentialStore } from './credentials.js'
 import { extractReference, normalizeUrl, stripSearchTitle, type VideoReference } from './parser.js'
 import { WbiSigner, type WbiImages } from './wbi.js'
+
+type BiliParams = Record<string, any>
+
+export interface BiliHttpResponse<T> {
+  headers: Headers
+  data: T
+}
 
 const REQUEST_TIMEOUT = 30_000
 
@@ -103,7 +110,7 @@ export class BiliClient {
     this.wbi = new WbiSigner(async () => (await this.nav()).wbi_img)
   }
 
-  private async request<T>(path: string, params: HttpRequestConfig['params'] = {}, allowedCodes: number[] = []): Promise<Envelope<T>> {
+  private async request<T>(path: string, params: BiliParams = {}, allowedCodes: number[] = []): Promise<Envelope<T>> {
     const url = 'https://api.bilibili.com' + path
     if (!isBiliUrl(url)) throw new Error('无效的 B站接口地址')
     const { cookie } = await this.credentials.get()
@@ -126,17 +133,19 @@ export class BiliClient {
   async checkLogin(): Promise<boolean> { return (await this.nav()).isLogin === true }
 
   /** QR endpoints always start a new login and must not inherit the existing account's cookies. */
-  loginRequest<T>(path: 'generate' | 'poll', params: HttpRequestConfig['params'] = {}, signal = this.signal): Promise<HttpResponse<Envelope<T>>> {
-    return this.publicHttp.request('GET', 'https://passport.bilibili.com/x/passport-login/web/qrcode/' + path, {
-      params, signal: AbortSignal.any([this.signal, signal]), redirect: 'error', responseType: 'json',
+  async loginRequest<T>(path: 'generate' | 'poll', params: BiliParams = {}, signal = this.signal): Promise<BiliHttpResponse<Envelope<T>>> {
+    const response = await this.publicHttp('https://passport.bilibili.com/x/passport-login/web/qrcode/' + path, {
+      method: 'GET', params, signal: AbortSignal.any([this.signal, signal]), redirect: 'error',
     })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    return { headers: response.headers, data: await response.json() as Envelope<T> }
   }
 
   async resolveShort(code: string): Promise<string> {
     if (!/^[a-z0-9]+$/i.test(code)) throw new Error('无效的 b23 短链')
     let url = 'https://b23.tv/' + code
     for (let redirects = 0; redirects < 5; redirects++) {
-      const response = await this.publicHttp.fetch(url, { redirect: 'manual', signal: this.signal })
+      const response = await this.publicHttp(url, { redirect: 'manual', signal: this.signal })
       await response.body?.cancel()
       if (![301, 302, 303, 307, 308].includes(response.status)) {
         if (!response.ok) throw new Error('b23 短链请求失败')
@@ -213,8 +222,11 @@ export class BiliClient {
 
   async image(url: string): Promise<Buffer> {
     if (!isImageUrl(url)) throw new Error('图片地址不是 B站或 QQ 的图片服务')
-    const file = await this.publicHttp.file(url, { signal: this.signal })
-    if (!file.type.startsWith('image/') || file.data.byteLength > 10 * 1024 * 1024) throw new Error('图片格式或大小不受支持')
-    return Buffer.from(file.data)
+    const response = await this.publicHttp(url, { signal: this.signal })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const type = response.headers.get('content-type')?.split(';')[0]?.trim() ?? ''
+    const data = await response.arrayBuffer()
+    if (!type.startsWith('image/') || data.byteLength > 10 * 1024 * 1024) throw new Error('图片格式或大小不受支持')
+    return Buffer.from(data)
   }
 }

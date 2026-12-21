@@ -46,6 +46,7 @@ beforeEach(async () => {
   fake = fakeBili()
   fake.route = flow
   app = await createTestApp()
+  app.ctx.on('http/fetch', (url, init) => fetch(url, init))
 })
 afterEach(async () => {
   await app.dispose()
@@ -54,16 +55,18 @@ afterEach(async () => {
 })
 
 async function setup(initial = OLD, schedule = false) {
-  return app.ctx.plugin({
-    name: 'refresh-test', inject: ['http', 'timer'],
+  const f = app.ctx.use({
+    name: 'refresh-test', inject: ['std:http', 'std:timer'],
     apply(ctx) {
       controller = new AbortController()
       store = new CredentialStore(ctx.storage, 'default', initial)
-      client = new BiliClient(ctx.http, store, controller.signal)
+      client = new BiliClient(ctx.std.http, store, controller.signal)
       refresher = schedule ? registerAutoRefresh(ctx, client, store) : new CookieRefresher(ctx, client, store)
       ctx.effect(() => async () => { controller.abort(); await refresher.settled(); await store.settled() })
     },
   })
+  await f
+  return { dispose: f.dispose.bind(f) }
 }
 
 describe('B站 Cookie renewal protocol', () => {
@@ -143,7 +146,7 @@ describe('B站 Cookie renewal protocol', () => {
     await refresher.check()
     await Promise.all([refresher.check(), refresher.check()])
     const reloaded = new CredentialStore({ dir: async () => join(app.dataDir, 'global') }, 'default', OLD)
-    await new CookieRefresher(app.ctx, new BiliClient(app.ctx.http, reloaded, controller.signal), reloaded).check()
+    await new CookieRefresher(app.ctx, new BiliClient(app.ctx.std.http, reloaded, controller.signal), reloaded).check()
     expect(calls('/cookie/info')).toHaveLength(1)
     expect(calls('/cookie/refresh')).toHaveLength(0)
     expect(await store.get()).toEqual(OLD)
@@ -168,7 +171,7 @@ describe('B站 Cookie renewal protocol', () => {
     await setup()
     await store.ready
     const shared = new CredentialStore({ dir: async () => join(app.dataDir, 'global') }, 'default', OLD)
-    const other = new CookieRefresher(app.ctx, new BiliClient(app.ctx.http, shared, controller.signal), shared)
+    const other = new CookieRefresher(app.ctx, new BiliClient(app.ctx.std.http, shared, controller.signal), shared)
     await Promise.all([refresher.check(), refresher.check(), other.check()])
     expect(calls('/cookie/info')).toHaveLength(1)
     expect(calls('/cookie/refresh')).toHaveLength(1)
@@ -226,7 +229,7 @@ describe('renewal failures and concurrent login changes', () => {
     const reloaded = new CredentialStore({ dir: async () => join(app.dataDir, 'global') }, 'default', OLD)
     fake.route = flow
     vi.setSystemTime(Date.now() + HOUR)
-    await new CookieRefresher(app.ctx, new BiliClient(app.ctx.http, reloaded, controller.signal), reloaded).check()
+    await new CookieRefresher(app.ctx, new BiliClient(app.ctx.std.http, reloaded, controller.signal), reloaded).check()
     expect(calls('/cookie/refresh')).toHaveLength(1)
     expect(calls('/confirm/refresh')).toHaveLength(2)
     expect(calls('/confirm/refresh')[1].body.refresh_token).toBe(OLD.refreshToken)

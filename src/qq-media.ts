@@ -30,10 +30,12 @@ export async function uploadQQImage(ctx: Context, bot: Bot, png: Buffer, signal:
   if (!prepared.upload_id || !/^https:\/\//i.test(prepared.presigned_url)) throw new Error('QQ 素材接口返回了无效的上传地址')
   let etag: string | null
   try {
-    const response = await ctx.http.request('PUT', prepared.presigned_url, {
+    const response = await ctx.std.http(prepared.presigned_url, {
+      method: 'PUT',
       data: new Uint8Array(png), headers: { 'Content-Type': 'image/png' },
-      responseType: 'text', redirect: 'error', timeout: 30_000, signal,
+      redirect: 'error', timeout: 30_000, signal,
     })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
     etag = response.headers.get('etag')
   } catch {
     signal.throwIfAborted()

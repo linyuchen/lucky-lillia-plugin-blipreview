@@ -9,10 +9,18 @@ import { BVID, OTHER_BVID, VIDEO, fakeBili, fakeQQMedia, json, readPng, solidPng
 let app: TestApp
 let fake: ReturnType<typeof fakeBili>
 
-beforeEach(async () => { fake = fakeBili(); app = await createTestApp() })
+beforeEach(async () => {
+  fake = fakeBili()
+  app = await createTestApp()
+  app.ctx.on('http/fetch', (url, init) => fetch(url, init))
+})
 afterEach(async () => { await app.dispose(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
-const setup = (config: Partial<plugin.Config> = {}) => app.ctx.plugin(plugin, config)
+const setup = async (config: Partial<plugin.Config> = {}) => {
+  const f = app.ctx.use(plugin, config)
+  await f
+  return { dispose: f.dispose.bind(f) }
+}
 const views = () => fake.calls.filter(call => call.url.pathname.endsWith('/view'))
 const miniapp = (fields: Record<string, string>) => h('ntqq:ark', { data: JSON.stringify({
   app: 'com.tencent.miniapp_01', desc: '哔哩哔哩', meta: { detail_1: { title: '哔哩哔哩', ...fields } },
