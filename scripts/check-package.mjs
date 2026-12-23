@@ -22,7 +22,7 @@ for (const path of [
   if (!files.has(path)) throw new Error('Required package file is missing: ' + path)
 }
 for (const path of files) {
-  if (!/^(lib|src|webui|assets)\//.test(path) && !['package.json', 'README.md', 'LICENSE'].includes(path)) {
+  if (!/^(lib|src|webui|assets)\//.test(path) && !['package.json', 'README.md', 'CHANGELOG.md', 'LICENSE'].includes(path)) {
     throw new Error('Unexpected file in the npm package: ' + path)
   }
 }
